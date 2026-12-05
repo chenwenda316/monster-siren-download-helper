@@ -11,7 +11,8 @@ const os = require('os');
 const path = require('node:path')
 const fs = require('fs');
 const NodeID3 = require('node-id3')
-const { exec } = require('child_process');
+const { exec, execFile } = require('child_process');
+const { safePathComponent } = require('./download-paths');
 // var flac = require("flac-metadata2");
 
 
@@ -35,28 +36,20 @@ if (platform === 'win32') {
     musicDirectory = __dirname;
 }
 
-baseDirectory = path.join(musicDirectory, "monster-siren");
+const baseDirectory = path.join(musicDirectory, "monster-siren");
+const settingsDirectory = path.join(baseDirectory, "tmp");
 
 //打开音乐文件夹命令字符串定义
 var command = "";
 
 //读取自定义文件夹
-fs.readFile(path.join(baseDirectory, "tmp", "path.txt"), "utf8", (err, data) => {
+fs.readFile(path.join(settingsDirectory, "path.txt"), "utf8", (err, data) => {
     if (err) {
         console.error('Error reading file:', err);
         return;
     }
     console.log('File content:', data);
     musicDirectory = data || baseDirectory;
-    // 初始化文件夹
-    fs.mkdir(musicDirectory, { recursive: true }, (err) => {
-        if (err) throw err;
-        console.log('sucessful mkdir.');
-    });
-    fs.mkdir(path.join(musicDirectory, "tmp"), { recursive: true }, (err) => {
-        if (err) throw err;
-        console.log('sucessful mkdir.');
-    });
     //打开音乐文件夹
     if (os.platform() === 'win32') {
         command = `explorer ${musicDirectory}`;
@@ -78,7 +71,7 @@ function seletFolder() {
 
     if (folderPath) {
         console.log('Selected folder:', folderPath);
-        fs.writeFile(path.join(baseDirectory, "tmp", "path.txt"), folderPath[0], (err) => {
+        fs.writeFile(path.join(settingsDirectory, "path.txt"), folderPath[0], (err) => {
             if (err) {
                 console.error('Error writing file:', err);
                 return;
@@ -90,14 +83,8 @@ function seletFolder() {
     }
 }
 //初始化文件夹
-fs.mkdir(baseDirectory, { recursive: true }, (err) => {
-    if (err) throw err;
-    console.log('sucessful mkdir.');
-});
-
-fs.mkdir(path.join(baseDirectory, "tmp"), { recursive: true }, (err) => {
-    if (err) throw err;
-    console.log('sucessful mkdir.');
+fs.mkdir(settingsDirectory, { recursive: true }, (err) => {
+    if (err) console.error('Error creating settings directory:', err);
 });
 
 
@@ -146,7 +133,7 @@ async function download_song(e, value) {
     let coverUrl = "";
     let albumCid = 0;
     let album = "";
-    let ext = '';
+    let coverPath;
     let pic_mime = "";
     let pic_buffer = "";
     let lrc = "";
@@ -157,7 +144,6 @@ async function download_song(e, value) {
     await axios.get("https://monster-siren.hypergryph.com/api/song/" + d)
         .then(response => {
             name = response.data.data.name;
-            name = album.trim().replace(/\.$/, '').replace(/:/g, "：");
             url = response.data.data.sourceUrl;
             lrcurl = response.data.data.lyricUrl;
             albumCid = response.data.data.albumCid;
@@ -171,7 +157,6 @@ async function download_song(e, value) {
     await axios.get(`https://monster-siren.hypergryph.com/api/album/${albumCid}/data`)
         .then(response => {
             album = response.data.data.name;
-            album = album.trim().replace(/\.$/, '');
             coverUrl = response.data.data.coverUrl;
         })
         .catch(error => {
@@ -179,18 +164,28 @@ async function download_song(e, value) {
         });
 
 
-    const currentMusicDirectory = ifsdir ? path.join(musicDirectory, album) : musicDirectory;
+    const albumComponent = safePathComponent(album);
+    const currentMusicDirectory = ifsdir ? path.join(musicDirectory, albumComponent) : musicDirectory;
+    const trackPath = path.join(currentMusicDirectory, `[${albumComponent}] ${safePathComponent(name)}`);
+    const coverDirectory = path.join(musicDirectory, "tmp");
 
-    fs.mkdir(currentMusicDirectory, { recursive: true }, (err) => {
-        if (err) throw err;
-        console.log('sucessful mkdir.');
-    });
+    try {
+        await fs.promises.mkdir(currentMusicDirectory, { recursive: true });
+        await fs.promises.mkdir(coverDirectory, { recursive: true });
+    } catch (error) {
+        console.error('Error creating download directory:', error);
+        webContents.send("damnsong", {
+            id: d,
+            message: `无法创建下载目录（${error.code}），请检查设置中的下载路径。`
+        });
+        return;
+    }
 
 
     await axios.get(lrcurl)
         .then(response => {
             lrc = response.data;
-            fs.writeFile(path.join(currentMusicDirectory, `[${album}] ${name}.lrc`), lrc, (err) => {
+            fs.writeFile(`${trackPath}.lrc`, lrc, (err) => {
                 if (err) {
                     console.error('Error saving file:', err);
                 } else {
@@ -206,19 +201,15 @@ async function download_song(e, value) {
     await axios.get(coverUrl, {
         responseType: 'arraybuffer',
     })
-        .then(response => {
+        .then(async response => {
             const data = Buffer.from(response.data);
             pic_buffer = data;
             pic_mime = response.headers['content-type'];
             const regex = /\/(\w+)$/;
-            ext = response.headers['content-type'].match(regex)[1];
-            fs.writeFile(path.join(musicDirectory, "tmp", `${albumCid}.${ext}`), data, (err) => {
-                if (err) {
-                    console.error('Error saving file:', err);
-                } else {
-                    console.log('File saved successfully');
-                }
-            });
+            const ext = pic_mime.match(regex)[1];
+            const cachePath = path.join(coverDirectory, `${albumCid}.${ext}`);
+            await fs.promises.writeFile(cachePath, data);
+            coverPath = cachePath;
         })
         .catch(error => {
             console.error('Error during HEAD request:', error);
@@ -272,11 +263,10 @@ async function download_song(e, value) {
                         language: "eng",
                         text: lrc
                     }
-                    //   path.join(musicDirectory, "tmp", `${albumCid}.${ext}`),
                 }
                 const success = NodeID3.update(tags, data)
 
-                fs.writeFile(path.join(currentMusicDirectory, `[${album}] ${name}.mp3`), success, (err) => {
+                fs.writeFile(`${trackPath}.mp3`, success, (err) => {
                     if (err) {
                         console.error('Error saving file:', err);
                     } else {
@@ -286,70 +276,36 @@ async function download_song(e, value) {
                 });
 
             } else if (mutiDownloadArgs.contentType == "audio/wav") {
-                fs.writeFile(path.join(currentMusicDirectory, `[${album}] ${name}.wav`), data, (err) => {
+                fs.writeFile(`${trackPath}.wav`, data, (err) => {
                     if (err) {
                         console.error('Error saving file:', err);
                     } else {
-                        console.log('File saved successfully', path.join(currentMusicDirectory, `[${album}] ${name}.wav`));
+                        console.log('File saved successfully', `${trackPath}.wav`);
 
-                        // let ffcommand = `ffmpeg -y -i "${path.join(currentMusicDirectory, `[${album}] ${name}.wav`)}"  "${path.join(currentMusicDirectory, `[${album}] ${name}.no_cover.flac`)}"`;
-                        let ffcommand = `ffmpeg -y -i "${path.join(currentMusicDirectory, `[${album}] ${name}.wav`)}" -metadata title="${name}" -metadata artist="${artists.join(" ")}" -metadata album="${album}"  "${path.join(currentMusicDirectory, `[${album}] ${name}.no_cover.flac`)}"`;
-                        exec(ffcommand, (error, stdout, stderr) => {
+                        const flacArgs = ['-y', '-i', `${trackPath}.wav`];
+                        if (coverPath) {
+                            flacArgs.push('-i', coverPath, '-map', '1:v', '-c:v', 'copy', '-disposition:v', 'attached_pic');
+                        }
+                        flacArgs.push(
+                            '-map', '0:a', '-c:a', 'flac',
+                            '-metadata', `title=${name}`,
+                            '-metadata', `artist=${artists.join(" ")}`,
+                            '-metadata', `album=${album}`,
+                            `${trackPath}.flac`,
+                        );
+                        execFile('ffmpeg', flacArgs, (error, stdout, stderr) => {
                             if (error) {
-                                console.log('save flac error');
-                                console.log(stderr);
-                            } else {
-
-                                //use flac-metadata2
-                                if (0) {
-                                    var reader = fs.createReadStream(path.join(currentMusicDirectory, `[${album}] ${name}.no_cover.flac`));
-                                    var writer = fs.createWriteStream(path.join(currentMusicDirectory, `[${album}] ${name}.flac`));
-                                    var processor = new flac.Processor();
-
-                                    processor.on("preprocess", function (mdb) {
-                                        if (mdb.type === flac.Processor.MDB_TYPE_PICTURE) {
-                                            mdb.remove();
-                                        }
-                                        if (mdb.removed || mdb.isLast) {
-                                            //
-                                            var mdbVorbis2 = flac.data.MetaDataBlockPicture.create(mdb.isLast, 3, pic_mime, "", "", "", "", "", pic_buffer);
-                                            this.push(mdbVorbis2.publish());
-                                        }
-                                    });
-                                    reader.pipe(processor).pipe(writer);
-
-                                }
-
-
-                                //use ffmpeg
-
-                                console.log('save flac success');
-                                let convertCommand = `ffmpeg -y -i "${path.join(currentMusicDirectory, `[${album}] ${name}.no_cover.flac`)}" -i "${path.join(musicDirectory, "tmp", `${albumCid}.${ext}`)}" -map 0:a -map 1:v -c:v copy -disposition:v attached_pic -codec:a copy "${path.join(currentMusicDirectory, `[${album}] ${name}.flac`)}"`
-                                exec(convertCommand, (error, stdout, stderr) => {
-                                    if (error) { } else {
-                                        console.log('convert flac success');
-                                        fs.unlink(path.join(currentMusicDirectory, `[${album}] ${name}.no_cover.flac`), (err) => {
-                                            if (err) {
-                                                console.error('删除文件时出错:', err);
-                                            } else {
-                                                console.log('文件删除成功');
-                                                webContents.send("oksong", { id: d });
-                                            }
-                                        });
-                                        if (ifdelwav) {
-                                            fs.unlink(path.join(currentMusicDirectory, `[${album}] ${name}.wav`), (err) => {
-                                                if (err) {
-                                                    console.error('删除文件时出错:', err);
-                                                } else {
-                                                    console.log('文件删除成功');
-                                                }
-                                            });
-                                        }
-                                    }
-
-                                })
+                                console.error('Error saving FLAC:', stderr || error);
+                                return;
+                            }
+                            webContents.send("oksong", { id: d });
+                            if (ifdelwav) {
+                                fs.unlink(`${trackPath}.wav`, (err) => {
+                                    if (err) console.error('删除文件时出错:', err);
+                                });
                             }
                         });
+
                     }
                 });
 
@@ -412,91 +368,6 @@ async function download_song(e, value) {
             console.error('Error during HEAD request:', error);
         });
 
-
-    return;
-
-
-    await axios.get(url,
-        {
-            onDownloadProgress: (progressEvent) => {
-                webContents.send("progress", progressEvent);
-                win.setProgressBar(progressEvent.loaded / progressEvent.total);
-            },
-            responseType: 'arraybuffer'
-        }
-    )
-        .then(response => {
-            const data = Buffer.from(response.data);
-            if (response.headers['content-type'] == "audio/mpeg") {
-                const tags = {
-                    title: name,
-                    artist: artists.join(" "),
-                    album: album,
-                    APIC: {
-                        mime: pic_mime,
-                        type: {
-                            id: 3
-                        }, // See https://en.wikipedia.org/wiki/ID3#ID3v2_embedded_image_extension
-                        imageBuffer: pic_buffer
-                    },
-                    unsynchronisedLyrics: {
-                        language: "eng",
-                        text: lrc
-                    }
-                    //   path.join(musicDirectory, "tmp", `${albumCid}.${ext}`),
-                }
-                const success = NodeID3.update(tags, data)
-
-                fs.writeFile(path.join(musicDirectory, `[${album}] ${name}.mp3`), success, (err) => {
-                    if (err) {
-                        console.error('Error saving file:', err);
-                    } else {
-                        console.log('File saved successfully');
-                    }
-                });
-
-            } else if (response.headers['content-type'] == "audio/wav") {
-                fs.writeFile(path.join(musicDirectory, `[${album}] ${name}.wav`), data, (err) => {
-                    if (err) {
-                        console.error('Error saving file:', err);
-                    } else {
-                        console.log('File saved successfully', path.join(musicDirectory, `[${album}] ${name}.wav`));
-
-                        let ffcommand = `ffmpeg -i "${path.join(musicDirectory, `[${album}] ${name}.wav`)}" -metadata title="${name}" -metadata artist="${artists.join(" ")}" -metadata album="${album}"  "${path.join(musicDirectory, `[${album}] ${name}.no_cover.flac`)}"`;
-                        exec(ffcommand, (error, stdout, stderr) => {
-                            if (error) {
-                                console.log('save flac error');
-                                console.log(stderr);
-                            } else {
-                                console.log('save flac success');
-                                let convertCommand = `ffmpeg -i "${path.join(musicDirectory, `[${album}] ${name}.no_cover.flac`)}" -i "${path.join(musicDirectory, "tmp", `${albumCid}.${ext}`)}" -map 0:a -map 1:v -c:v copy -disposition:v attached_pic -codec:a copy "${path.join(musicDirectory, `[${album}] ${name}.flac`)}"`
-                                exec(convertCommand, (error, stdout, stderr) => {
-                                    if (error) { } else {
-                                        console.log('convert flac success');
-                                        fs.unlink(path.join(musicDirectory, `[${album}] ${name}.no_cover.flac`), (err) => {
-                                            if (err) {
-                                                console.error('删除文件时出错:', err);
-                                            } else {
-                                                console.log('文件删除成功');
-                                            }
-                                        });
-                                    }
-
-                                })
-                            }
-                        });
-                        // -cover_art "${path.join(musicDirectory, "tmp", `${albumCid}.${ext}`)}
-                    }
-                });
-
-
-            }
-        })
-        .catch(error => {
-            console.error('Error during HEAD request:', error);
-        });
-
-    win.setProgressBar(-114514);
 }
 
 function openfolder() {
