@@ -31,17 +31,13 @@ window.electronAPI.oksong((value) => {
 })
 
 window.electronAPI.damnsong((value) => {
-    //I find that it is very hard to figure out how to resume from
-    //a network error, the following code is untest, so I dorp them
-    //and I use downloaded list to help user to due with wetwork error.
-    return;
-    console.log("damn");
-    // console.log(value, document.getElementById(`song${value.id}`));
-    if (parseInt(window.downloadList[window.currentDownload].cid==value.id)){
-        window.currentDownload--;
-        window.isdownloading = false;
-        downloadNext()
-    }
+    if (!value.message) return;
+
+    document.getElementById(`song${value.id}`).classList.remove('bg-warning-subtle');
+    document.getElementById("d_status").innerText = "下载失败";
+    document.getElementById("d_info").innerText = ` ${value.message}`;
+    window.isdownloading = false;
+    cancelDownload();
 })
 
 function download(id) {
@@ -53,6 +49,8 @@ function download(id) {
     window.isdownloading = true;
     // console.log(id);
     document.getElementById("d_song").innerText = `<${window.songs[id].name}>`;
+    document.getElementById("d_status").innerText = "准备下载";
+    document.getElementById("d_info").innerText = "";
     document.getElementById(`song${id}`).classList.add('bg-warning-subtle');
     document.getElementById("dl1").width = 0;
     window.electronAPI.download_song({ d: id, o: window.ifdelwav, s: window.ifsdir });
