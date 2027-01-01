@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#86d9ef">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 36'%3E%3Cpath d='M17 2H29L18 15H28L6 35L13 20H4Z' fill='%23ffe073' stroke='%23323755' stroke-width='2'/%3E%3C/svg%3E">
+<title>澄闪 · 海风骑行</title>
+<style>
+*{box-sizing:border-box}
+html,body,main{margin:0;width:100%;height:100%;overflow:hidden;background:#8ad9ec}
+body{font-family:"Microsoft YaHei UI",system-ui,sans-serif;color:#293356}
+main{position:relative;isolation:isolate}
+header{position:absolute;z-index:1;left:clamp(18px,4vw,64px);top:clamp(22px,5vh,64px);pointer-events:none}
+h1{font-size:clamp(23px,2.7vw,38px);font-weight:850;margin:0 0 6px;letter-spacing:.09em;display:flex;align-items:center;gap:.32em}
+h1 svg{width:1.05em;height:1.05em}
+small{display:block;font-size:clamp(9px,1vw,12px);font-weight:750;letter-spacing:.22em}
+main:has(.dusk) header{color:#fff6ea}
+nav{position:absolute;bottom:max(18px,env(safe-area-inset-bottom,0px));right:clamp(14px,3vw,52px);display:flex;padding:4px;gap:3px;border-radius:32px;color:#fff;background:#252640cc;border:1px solid #fff7;backdrop-filter:blur(10px);box-shadow:0 3px 16px #303c6821}
+button,a{display:grid;place-items:center;border:0;background:none;cursor:pointer;color:inherit;min-width:42px;height:40px;border-radius:30px;line-height:1;font:600 15px system-ui;text-decoration:none;font-variant-numeric:tabular-nums}
+button:hover,a:hover{background:#ffffff32}
+button:focus-visible,a:focus-visible{outline:2px solid #ffdf7e}
+nav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav button:first-child{color:#37304e;background:#fff5f7;min-width:40px}
+#pause:not(.paused) .play,#pause.paused .stop,#light:not(.sunny) .day,#light.sunny .night,nav a{display:none}
+.embed header{display:none}.embed nav a{display:grid}
+.embed nav{right:10px;bottom:9px;gap:0;padding:2px}
+.embed nav button,.embed nav a{min-width:32px;height:32px;font-size:12px}
+.embed nav svg{width:15px;height:15px}
+@media(max-aspect-ratio:1/1){nav{right:50%;transform:translateX(50%)}.embed nav{transform:none}}
+@media(min-aspect-ratio:4/5) and (max-aspect-ratio:7/5){header{top:14px;left:14px}h1{font-size:17px}small{display:none}}
+@media(max-height:470px){header{display:none}nav{bottom:9px;padding:2px}nav button,nav a{min-width:32px!important;height:32px}}
+</style>
+</head>
+<body>
+<script>if(window.self!==window.top || location.search.includes('embed'))document.body.className='embed'</script>
+<main>
+ <header>
+  <h1><svg viewBox="0 0 32 36" aria-hidden="true"><path d="M17 2H29L18 15H28L6 35L13 20H4Z" fill="#ffe073" stroke="#323755" stroke-width="2.4" stroke-linejoin="round"/></svg>澄闪 · 海风骑行</h1>
+  <small>GOLDENGLOW &nbsp; / &nbsp; COASTAL RIDE</small>
+ </header>
+ <!-- scene -->
+ <nav aria-label="动画控制">
+  <button id="pause" type="button" aria-label="暂停" title="暂停"><svg viewBox="0 0 24 24"><path class="stop" stroke-width="4" d="M8 5v14m8-14v14"/><path class="play" fill="currentColor" d="M6 4v16l13-8Z"/></svg></button>
+  <button type="button" id="speed" title="切换骑行速度" aria-label="切换骑行速度">1×</button>
+  <button id="light" type="button" aria-label="切换晚霞" title="切换晚霞"><svg viewBox="0 0 24 24"><path class="night" d="M21 13a9 9 0 1 1-10-10 8 8 0 0 0 10 10Z"/><g class="day"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g></svg></button>
+  <a href="./ride.html" target="_blank" rel="noopener" title="单独打开动画" aria-label="单独打开动画"><svg viewBox="0 0 24 24"><path d="M14 3h7v7m0-7L10 14M8 5H3v16h16v-5"/></svg></a>
+ </nav>
+</main>
+<!-- motion -->
+</body>
+</html>
