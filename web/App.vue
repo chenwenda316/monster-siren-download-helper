@@ -9,6 +9,7 @@ import LogModal from './LogModal.vue'
 import About from './About.vue'
 import { api, catalog, mediaUrl, albumArt } from './client.js'
 import { useDownloads } from './downloads.js'
+import { duplicateTracks } from './save.js'
 import { useLog } from './log.js'
 import { createRideTrigger } from './rideEgg.js'
 import Icon from './Icon.vue'
@@ -50,15 +51,7 @@ const albumTracks = computed(() => {
   }
   return groups
 })
-const duplicates = computed(() => {
-  const seen = new Map(), result = new Set()
-  for (const t of songs.value) {
-    const key = t.albumCid + '\0' + t.name
-    if (seen.has(key)) { result.add(t.cid); result.add(seen.get(key)) }
-    seen.set(key,t.cid)
-  }
-  return result
-})
+const duplicates = computed(() => duplicateTracks(songs.value))
 const filtered = computed(() => {
   const q = keyword.value.trim().toLowerCase()
   if (mode.value === 'albums') return [...albums.value.values()].filter(a =>

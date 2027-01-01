@@ -1,6 +1,7 @@
 <script setup>
 import { onBeforeUnmount, useTemplateRef } from 'vue'
 import Collapse from 'bootstrap/js/dist/collapse'
+import githubIcon from 'bootstrap-icons/icons/github.svg'
 import { version } from '../package.json'
 
 const faq = useTemplateRef('faq')
@@ -54,7 +55,7 @@ onBeforeUnmount(() => {
 <template>
   <section class="about">
     <h3>塞壬唱片下载器 <span>Web {{version}}</span></h3>
-    <p>支持搜索曲目、整张专辑下载和批量导出。请仅保存自己有权使用的资源，尊重创作者和著作权。</p>
+    <p>支持搜索曲目、整张专辑下载和批量导出。请仅保存你有权使用的内容。</p>
     <h3>常见问题</h3>
     <div id="about-faq" ref="faq" class="accordion mb-3">
       <div v-for="{id,question,answer} in questions" :key="id" class="accordion-item">
@@ -69,7 +70,13 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </div>
-    <a href="https://github.com/chenwenda316/monster-siren-download-helper" target="_blank" rel="noopener">GitHub 仓库</a> ·
-    <a href="./LICENSES.txt" target="_blank" rel="noopener">第三方许可</a>
+    <div class="about-credits">
+      <a class="about-repo" href="https://github.com/chenwenda316/monster-siren-download-helper" target="_blank" rel="noopener">
+        <strong><img :src="githubIcon" alt="" width="18" height="18">GitHub 仓库</strong>
+        <span>chenwenda316/<wbr>monster-siren-download-helper</span>
+      </a>
+      <a href="./LICENSES.txt" target="_blank" rel="noopener">第三方许可</a>
+    </div>
+    <p class="mb-0">本工具为非官方项目，免费提供，不以营利为目的。音乐、歌词和封面等内容的权利归各自权利人所有。</p>
   </section>
 </template>

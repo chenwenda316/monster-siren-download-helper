@@ -104,6 +104,10 @@ footer{position:fixed;bottom:0;width:100%;z-index:1;box-shadow:0 -3px 25px #2232
 }
 .about .accordion-button{font-size:14px;line-height:1.5;font-weight:600;gap:10px}
 .about .accordion-body{color:var(--muted)}
+.about-credits{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 16px;border-top:1px solid var(--line);padding-top:16px;margin-bottom:12px}
+.about-repo{display:grid;gap:4px;overflow-wrap:anywhere;text-decoration:none}
+.about-repo strong{display:flex;align-items:center;gap:7px;color:var(--ink)}
+.about-repo span{font-size:13px;text-decoration:underline;text-underline-offset:3px}
 .log-modal{--bs-modal-width:min(94vw,660px)}
 .log-modal .modal-content{height:min(78vh,680px)}
 .log-modal[data-compact] .modal-content{height:auto}

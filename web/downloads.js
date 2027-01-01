@@ -152,14 +152,14 @@ export function useDownloads(log, canPick, storage=db) {
     }
     async function flush() {
       if (!batch.length) return
-      const files = batch.flatMap(x => x.files)
-      const single = files.length === 1 && state.total === 1
+      const files = batch[0].files
+      const single = batch.length === 1 && files.length === 1 && state.total === 1
       state.stage = single ? '准备文件' : '打包 ZIP'
       state.detail = ''
       const multipleAlbums = new Set(batch.map(x => x.track.albumCid)).size > 1
       const name = single ? files[0].name :
         (multipleAlbums ? '塞壬唱片' : safeName(batch[0].track.album)) + '-' + String(++state.part).padStart(2,'0') + '.zip'
-      const blob = single ? files[0].blob : await archive(files,signal)
+      const blob = single ? files[0].blob : await archive(batch.map(x => x.files),signal)
       signal.throwIfAborted()
       state.stage = '等待保存'
       state.detail = batch.length + ' 首 · ' + (blob.size/MiB).toFixed(1) + ' MiB'
@@ -248,9 +248,14 @@ export function useDownloads(log, canPick, storage=db) {
           signal.throwIfAborted()
           state.stage = '保存文件'
           if (folder.value) {
-            await saveToFolder(folder.value,files,signal)
+            const saved = await saveToFolder(folder.value,files,signal,t.cid)
             await mark([t])
-            log('success','文件已写入目录',t)
+            if (saved.fallback) {
+              const message = '原路径无法使用，已直接保存到所选目录，文件名为 ' + saved.name
+              if (output.warning) state.warning += '。' + message
+              else state.notice = t.name + ' · ' + message
+              log('warning',message,t)
+            } else log('success','文件已写入目录 · ' + saved.name,t)
           } else {
             const size = files.reduce((sum,f) => sum+f.blob.size,0)
             if (volume + size > 96*MiB) await flush()
